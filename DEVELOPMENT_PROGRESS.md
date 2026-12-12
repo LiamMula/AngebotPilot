@@ -10,3 +10,6 @@ Registrierung, Anmeldung, Recovery, Sitzungswechsel, einmalige Kopie und revisio
 
 ## V5.4 – Verschlüsselte Sicherungen, Druck und mobile Bedienung
 24 Vitest-Tests einschließlich AES-GCM, Betriebsbindung, Manipulation und falscher Passphrase bestanden. Chromium bei 320, 390, 820 und 1280 px mit Rücknavigation, Wiederöffnen, Simulation und A4-PDF geprüft. Drei Browserkontexte mit simulierten Auth- und REST-Antworten, konkurrierende Fassung gesperrt. Kein Safari-Gerätetest. Weiter mit Härtung und Übergabe.
+
+## V5.4 – Serverhärtung und reproduzierbare Chromium-Tests
+Offline-Export schließt Vite-Konfiguration aus und nutzt einen Skript-Hash. Serverbuild und TypeScript erfolgreich, Worker lokal mit HTTP 200 und no-store geprüft. Chromium prüft simulierte Registrierung, Reset-Anforderung, Anmeldung, Passwortwechsel, Abmeldung, Transfer, Konflikt und verschlüsselte Wiederherstellung. E-Mail-Link und externer Dienst offen. Nächster Schritt Exportoptimierung und Übergabe.

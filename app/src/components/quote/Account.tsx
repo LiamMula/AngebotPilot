@@ -30,6 +30,7 @@ export function Account({
   storageKey: string;
   children: (space: Space | null, panel: ReactNode, session: Session | null) => ReactNode;
 }) {
+  const [recovering, setRecovering] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [space, setSpace] = useState<Space | null>(null);
@@ -51,7 +52,8 @@ export function Account({
       setSpace(null);
       setMembers([]);
       setSession(next);
-      if (event === "PASSWORD_RECOVERY") message("In Einstellungen ein neues Passwort setzen.");
+      if (event === "PASSWORD_RECOVERY") setRecovering(true);
+      if (!next || event === "USER_UPDATED") setRecovering(false);
     });
     return () => data.subscription.unsubscribe();
   }, []);
@@ -271,6 +273,12 @@ export function Account({
   );
   return (
     <>
+      {recovering && (
+        <p role="status" className="ap-panel no-print">
+          Passwort zurücksetzen – bitte unter Einstellungen ein neues Passwort eingeben und
+          „Passwort ändern“ wählen.
+        </p>
+      )}
       {space && (
         <aside className="no-print ap-panel ap-cloud flex flex-wrap gap-3">
           <strong>

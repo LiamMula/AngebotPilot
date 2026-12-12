@@ -4,7 +4,7 @@ import { z } from "zod";
 import { enabled, classify } from "./quote-ai.server";
 export const aiAvailability = createServerFn({ method: "GET" }).handler(async () => enabled());
 export const generateQuoteItems = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z.strictObject({ jobText: z.string().min(10).max(6000), tenant: z.uuid() }).parse(d),
   )
   .handler(async ({ data }) => {
