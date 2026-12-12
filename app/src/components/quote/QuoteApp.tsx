@@ -74,7 +74,12 @@ function getSpeechCtor(): (new () => SR) | null {
 
 const BOOK_KEY = "angebotpilot-werkstatt-v2";
 const initialProfile = ():Profile => ({company:emptyDraft().company,logo:"",rate:"",services:[]});
-export function QuoteApp({structure}:{structure?:(text:string)=>Promise<AiQuoteResult>}={}) {
+import {Account,type Space} from "./Account";
+type Options={structure?:(text:string)=>Promise<AiQuoteResult>}
+export function QuoteApp(props:Options={}) {
+ return <Account storageKey={BOOK_KEY}>{(space,panel,session)=><Editor key={space?.company??"local"} {...props} space={space} panel={panel} token={session?.access_token??""}/>}</Account>
+}
+function Editor({structure,space,panel,token}:Options & {space:Space|null,panel:React.ReactNode,token:string}) {
   const [page,setPage]=useState<Page>('Übersicht');
   const [palette,setPalette]=useState('A');
   const [others,setOthers]=useState<QuoteDraft[]>([]);
@@ -98,7 +103,7 @@ export function QuoteApp({structure}:{structure?:(text:string)=>Promise<AiQuoteR
 
   useEffect(() => {
     try {
-      const raw=localStorage.getItem(BOOK_KEY);
+      const raw=space?.raw??localStorage.getItem(BOOK_KEY);
       disk.current=raw;
       if(raw){
         const data=JSON.parse(raw);
@@ -118,9 +123,9 @@ export function QuoteApp({structure}:{structure?:(text:string)=>Promise<AiQuoteR
   useEffect(() => {
     if(!loaded)return;
     try{
-      if(localStorage.getItem(BOOK_KEY)!==disk.current){setStorageError("Ein anderer Tab hat diesen Bestand geändert. Bitte neu laden, bevor Sie weiterarbeiten.");return;}
+      if(!space&&localStorage.getItem(BOOK_KEY)!==disk.current){setStorageError("Ein anderer Tab hat diesen Bestand geändert. Bitte neu laden, bevor Sie weiterarbeiten.");return;}
       const next=JSON.stringify({active:draft.id,quotes:[draft,...others],profile,palette});
-      localStorage.setItem(BOOK_KEY,next);disk.current=next;setStorageError("");
+      if(space)space.raw=next;else localStorage.setItem(BOOK_KEY,next);disk.current=next;setStorageError("");
     }catch{setStorageError("Speichern fehlgeschlagen. Speicherplatz und Browser-Einstellungen prüfen. Dieser Stand ist nur im geöffneten Tab verfügbar.");}
   },[draft,others,profile,palette,loaded]);
   useEffect(() => { setReviewed(false); revision.current++; }, [draft,photos]);
@@ -650,12 +655,12 @@ export function QuoteApp({structure}:{structure?:(text:string)=>Promise<AiQuoteR
         </footer></div>:page==="Vorlagen"||page==="Preisliste"?<main key={page} className="v-wrap v-work v-enter"><h1>{page}</h1><p>{page==="Vorlagen"?"Wiederverwendbare Leistungstexte und Kalkulationen für neue Positionen.":"Deine Einheitspreise und dein Stundenverrechnungssatz."}</p>
         {page==="Preisliste"&&profile.services.length>0&&<div className="v-price-table"><table><thead><tr><th>Leistung</th><th>Einheit</th><th>EP netto</th></tr></thead><tbody>{profile.services.map(s=><tr key={s.id}><td>{s.name||"Unbenannte Leistung"}</td><td>{s.unit}</td><td>{servicePrice(s,profile.rate)?.value?servicePrice(s,profile.rate)!.value+" €":"Noch offen"}</td></tr>)}</tbody></table></div>}
         <PriceBook key={page} profile={profile} setProfile={setProfile} expanded/></main>:page==="Einstellungen"?<main key={page} className="v-wrap v-work v-enter"><h1>Einstellungen</h1><p>Betriebsdaten für neue Projekte und Darstellung des Arbeitsplatzes.</p>
-        <PartyForm title="Betriebsprofil" party={profile.company} required={false} onChange={p=>setProfile({...profile,company:{...profile.company,...p}})}/>
+        {panel}<PartyForm title="Betriebsprofil" party={profile.company} required={false} onChange={p=>setProfile({...profile,company:{...profile.company,...p}})}/>
         <div className="ap-panel"><Entry label="USt-IdNr. / Steuernummer" value={profile.company.taxId} onChange={taxId=>setProfile({...profile,company:{...profile.company,taxId}})}/></div>
         <section className="ap-panel"><h2>Farbpalette</h2><div className="v-palettes">{[['A','Werkstattblau'],['B','Anthrazit & Kupfer'],['C','Schieferblau & Salbei']].map(([key,title])=><button key={key} aria-pressed={palette===key} className={'palette-'+key} onClick={()=>setPalette(key!)}><i/>{title}</button>)}</div></section>
-        <details className="ap-panel"><summary>Lokale Daten verwalten</summary><p>Projekte und Betriebsprofil sind in diesem Browser gespeichert.</p><button onClick={deleteAll}>Alle lokalen Daten löschen</button></details></main>:
+        {!space&&<details className="ap-panel"><summary>Lokale Daten verwalten</summary><p>Projekte und Betriebsprofil sind in diesem Browser gespeichert.</p><button onClick={deleteAll}>Alle lokalen Daten löschen</button></details>}</main>:
         <Dashboard key={page} page={page} quotes={[draft,...others].filter(q=>!q.placeholder)} navigate={navigate} create={()=>newProject()} open={openProject} example={exampleProject} startMeasure={()=>newProject(true)}/>}
-        {page!=="Projekt"&&<footer className="v-foot"><div className="v-wrap"><b>AngebotPilot</b><span>Lokaler Arbeitsplatz · Nur fiktive Testdaten verwenden</span></div></footer>}
+        {page!=="Projekt"&&<footer className="v-foot"><div className="v-wrap"><b>AngebotPilot</b><span>{space?"Cloud · Manuell speichern":"Lokaler Arbeitsplatz"} · Nur fiktive Testdaten verwenden</span></div></footer>}
       </div>
       {canPrint && <PrintQuote draft={draft} photos={photos} />}
     </>

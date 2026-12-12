@@ -1,0 +1,264 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createClient, type Session } from "@supabase/supabase-js";
+import { snapshot, restore, equivalent } from "../../lib/book";
+// @ts-expect-error V5.1 JS adapter
+import { account } from "../../../../saas/auth.mjs";
+// @ts-expect-error V5.1 JS adapter
+import { supabaseStore, save } from "../../../../saas/sync.mjs";
+const url = import.meta.env["VITE_SUPABASE_URL"];
+const key = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"];
+const client =
+  typeof window !== "undefined" &&
+  /^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url) &&
+  key?.startsWith("sb_publishable_")
+    ? createClient(url, key, { auth: { persistSession: false } })
+    : null;
+export type Space = { raw: string; saved: string; revision: number; company: string; name: string };
+type Member = { company_id: string; role: string; ap_companies: { name: string } };
+export function Account({
+  storageKey,
+  children,
+}: {
+  storageKey: string;
+  children: (space: Space | null, panel: ReactNode, session: Session | null) => ReactNode;
+}) {
+  const [session, setSession] = useState<Session | null>(null);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [space, setSpace] = useState<Space | null>(null);
+  const [status, message] = useState("");
+  const [busy, lock] = useState(false);
+  const epoch = useRef(0);
+  const password = useRef<HTMLInputElement>(null);
+  const email = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!client) return;
+    const { data } = client.auth.onAuthStateChange((event, next) => {
+      if (event === "TOKEN_REFRESHED") {
+        setSession(next);
+        return;
+      }
+      epoch.current++;
+      setSpace(null);
+      setMembers([]);
+      setSession(next);
+      if (event === "PASSWORD_RECOVERY") message("In Einstellungen ein neues Passwort setzen.");
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+  const user = session?.user.id;
+  useEffect(() => {
+    if (!client || !user) return;
+    let valid = true;
+    void client
+      .from("ap_members")
+      .select("company_id,role,ap_companies(name)")
+      .eq("user_id", user)
+      .then(({ data, error }) => {
+        if (!valid) return;
+        setMembers((data ?? []) as unknown as Member[]);
+        message(
+          error
+            ? "Abruf fehlgeschlagen"
+            : data?.length
+              ? "Betrieb auswählen"
+              : "Noch keinem Betrieb zugeordnet.",
+        );
+      });
+    return () => {
+      valid = false;
+    };
+  }, [user, session]);
+  useEffect(() => {
+    if (!space) return;
+    function warn(e: BeforeUnloadEvent) {
+      if (space && space.raw !== space.saved) {
+        e.preventDefault();
+        e.returnValue = true;
+      }
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [space]);
+  async function run(task: (current: () => boolean) => Promise<string>) {
+    if (busy) return;
+    const generation = epoch.current;
+    const current = () => generation === epoch.current;
+    lock(true);
+    message("Bitte warten …");
+    try {
+      const result = await task(current);
+      if (current()) message(result);
+    } catch {
+      if (current())
+        message(
+          "Vorgang fehlgeschlagen. Zugang, Datenformat und Verbindung prüfen. Bei Versionskonflikt zuerst Kopie sichern.",
+        );
+    } finally {
+      lock(false);
+    }
+  }
+  function auth(action: string) {
+    void run(async () => {
+      const secret = password.current?.value ?? "";
+      if (password.current) password.current.value = "";
+      await account(
+        client,
+        action,
+        email.current?.value.trim(),
+        secret,
+        location.origin + location.pathname,
+      );
+      return "Anfrage abgeschlossen. Gegebenenfalls E-Mail prüfen.";
+    });
+  }
+  function open(m: Member, migrate: boolean) {
+    void run(async (current) => {
+      const company = m.company_id;
+      const row = { company_id: company, kind: "settings", local_id: "book-v1" };
+      const store = supabaseStore(client);
+      if (migrate) {
+        const raw = localStorage.getItem(storageKey);
+        if (!raw) throw Error();
+        const data = snapshot(raw);
+        if (
+          !confirm(
+            data.book.quotes.filter((q) => !q.placeholder).length +
+              " Projekte, Profil, Logo und Preisliste nach " +
+              m.ap_companies.name +
+              " kopieren? Alle Mitglieder erhalten Lesezugriff. Nur Testdaten. Lokales Original bleibt erhalten.",
+          )
+        )
+          return "Abgebrochen";
+        await store.insert([{ ...row, revision: 1, data }]);
+      }
+      const found = await store.read(row);
+      if (!found) return "Kein Bestand. Inhaber kann eine lokale Kopie übertragen.";
+      const raw = restore(found.data);
+      if (
+        current() &&
+        confirm(
+          "Betrieb " + m.ap_companies.name + " öffnen? Sitzungsfotos gehen beim Wechsel verloren.",
+        )
+      )
+        setSpace({ company, name: m.ap_companies.name, raw, saved: raw, revision: found.revision });
+      return "Stand abgerufen";
+    });
+  }
+  function sync() {
+    if (!space) return;
+    void run(async (current) => {
+      const raw = space.raw;
+      const store = supabaseStore(client);
+      const row = {
+        company_id: space.company,
+        kind: "settings",
+        local_id: "book-v1",
+        revision: space.revision,
+      };
+      const result = await save(store, row, snapshot(raw));
+      const check = await store.read(row);
+      if (check?.revision !== result.revision || !equivalent(check.data,snapshot(raw))) throw Error();
+      if (current()) setSpace({ ...space, saved: raw, revision: check.revision });
+      return space.raw === raw ? "Gespeichert und rückgeprüft" : "Neuere Änderungen noch offen";
+    });
+  }
+  function backup() {
+    if (!space) return;
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([space.raw], { type: "application/json" }));
+    link.download = "AngebotPilot-Kopie.json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  }
+  const panel = (
+    <section className="ap-panel">
+      <h2>Konto · V5.4 Beta</h2>
+      {!client ? (
+        <p>Lokaler Betrieb. Supabase ist nicht eingerichtet.</p>
+      ) : (
+        <fieldset disabled={busy} className="flex flex-wrap gap-3">
+          {!session && (
+            <label>
+              E-Mail <input ref={email} type="email" autoComplete="email" />
+            </label>
+          )}
+          <label>
+            {session ? "Neues Passwort" : "Passwort"}{" "}
+            <input
+              ref={password}
+              type="password"
+              autoComplete={session ? "new-password" : "current-password"}
+            />
+          </label>
+          {!session ? (
+            <>
+              <button onClick={() => auth("login")}>Anmelden</button>
+              <button onClick={() => auth("register")}>Registrieren</button>
+              <button onClick={() => auth("recover")}>Passwort vergessen</button>
+            </>
+          ) : (
+            <>
+              <span>{session.user.email}</span>
+              {!space && (
+                <>
+                  <button onClick={() => auth("update")}>Passwort ändern</button>
+                  <button onClick={() => auth("logout")}>Abmelden</button>
+                  {members.map((m) => (
+                    <div key={m.company_id}>
+                      <p>
+                        {m.ap_companies.name} · {m.role}
+                      </p>
+                      <button onClick={() => open(m, false)}>Abrufen</button>
+                      {m.role === "owner" && (
+                        <button onClick={() => open(m, true)}>
+                          Lokalen Bestand einmalig kopieren
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </>
+              )}
+            </>
+          )}
+        </fieldset>
+      )}
+      {!space && <p role="status">{status}</p>}
+    </section>
+  );
+  return (
+    <>
+      {space && (
+        <aside className="no-print ap-panel flex flex-wrap gap-3">
+          <strong>
+            {space.name} · Version {space.revision}
+          </strong>
+          {members.some((m) => m.company_id === space.company && m.role === "owner") ? (
+            <button disabled={busy} onClick={sync}>
+              Cloud speichern
+            </button>
+          ) : (
+            <span>Änderungen nur im Tab</span>
+          )}
+          <button onClick={backup}>Kopie sichern</button>
+          <button
+            disabled={busy}
+            onClick={() => {
+              if (
+                confirm(
+                  "Zum lokalen Bestand wechseln? Ungespeicherte Änderungen und Sitzungsfotos verwerfen.",
+                )
+              ) {
+                setSpace(null);
+                message("");
+              }
+            }}
+          >
+            Cloud schließen
+          </button>
+          <span role="status">{status}</span>
+        </aside>
+      )}
+      {children(space, panel, session)}
+    </>
+  );
+}

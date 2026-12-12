@@ -67,3 +67,13 @@ export function restore(value: unknown) {
   const data = z.strictObject({ version: z.literal(1), book }).parse(value);
   return JSON.stringify(snapshot(JSON.stringify(data.book)).book);
 }
+
+// PostgreSQL jsonb can reorder keys in free-form answer maps.
+export function equivalent(a:unknown,b:unknown){
+ function normalize(value:unknown):unknown{
+  if(Array.isArray(value))return value.map(normalize)
+  if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).sort(([x],[y])=>x<y?-1:x>y?1:0).map(([k,v])=>[k,normalize(v)]))
+  return value
+ }
+ return JSON.stringify(normalize(a))===JSON.stringify(normalize(b))
+}
