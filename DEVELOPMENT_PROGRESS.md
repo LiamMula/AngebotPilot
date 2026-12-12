@@ -13,3 +13,6 @@ Registrierung, Anmeldung, Recovery, Sitzungswechsel, einmalige Kopie und revisio
 
 ## V5.4 – Serverhärtung und reproduzierbare Chromium-Tests
 Offline-Export schließt Vite-Konfiguration aus und nutzt einen Skript-Hash. Serverbuild und TypeScript erfolgreich, Worker lokal mit HTTP 200 und no-store geprüft. Chromium prüft simulierte Registrierung, Reset-Anforderung, Anmeldung, Passwortwechsel, Abmeldung, Transfer, Konflikt und verschlüsselte Wiederherstellung. E-Mail-Link und externer Dienst offen. Nächster Schritt Exportoptimierung und Übergabe.
+
+## V5.4 – Schlanker Offline-Export und WebKit-Prüfung
+Offline-Datei ca. 476 KiB ohne Supabase-SDK. WebKit mit Touch-Emulation bei 1280, 820, 390 und 320 px erfolgreich. Chromium-PDF mit 40 Positionen und 7 Prozent Steuer auf fünf Seiten enthält alle 40 Positionen und 17.120,00 Euro brutto. Kein physisches iPad getestet. Nächster Schritt Nachprüfung von Rechteentzug und Texteingaben.

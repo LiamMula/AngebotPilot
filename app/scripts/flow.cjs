@@ -1,10 +1,18 @@
-const { chromium } = require("playwright-core");
+const touch = process.argv.includes("--webkit");
+const { webkit, chromium } = require("playwright-core");
 const assert = require("node:assert/strict");
 (async () => {
-  const b = await chromium.launch({ executablePath: process.env.CHROMIUM || "/usr/bin/chromium" });
+  const b = touch
+    ? await webkit.launch({ executablePath: process.env.WEBKIT || webkit.executablePath() })
+    : await chromium.launch({ executablePath: process.env.CHROMIUM || "/usr/bin/chromium" });
   try {
     for (const width of [1280, 820, 390, 320]) {
-      const p = await b.newPage({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
+      const p = await b.newPage({
+        viewport: { width, height: 900 },
+        hasTouch: touch,
+        isMobile: touch,
+        reducedMotion: "reduce",
+      });
       const errors = [];
       p.on("pageerror", (e) => errors.push(e.message));
       p.setDefaultTimeout(8000);
@@ -48,8 +56,10 @@ const assert = require("node:assert/strict");
           .textContent()
           .then((s) => s.includes("476,00")),
       );
-      const pdf = await p.pdf({ path: "/tmp/test-" + width + ".pdf", preferCSSPageSize: true });
-      assert(pdf.length > 10000);
+      const pdf = touch
+        ? null
+        : await p.pdf({ path: "/tmp/test-" + width + ".pdf", preferCSSPageSize: true });
+      if (pdf) assert(pdf.length > 10000);
       await p.evaluate(() => {
         window.print = () => (document.body.dataset.printed = "yes");
       });
@@ -67,8 +77,30 @@ const assert = require("node:assert/strict");
       assert(
         data.quotes.some((q) => q.items.some((x) => x.quantity === "40" && x.unitPrice === "10")),
       );
+      if (width === 820) {
+        await p.evaluate(() => {
+          const key = "angebotpilot-werkstatt-v2";
+          const data = JSON.parse(localStorage.getItem(key));
+          const q = data.quotes.find((q) => q.id === data.active);
+          q.vatRate = "7";
+          q.taxNote = "Fiktiver Testfall";
+          q.items = Array.from({ length: 40 }, (_, i) => ({
+            ...q.items[0],
+            id: String(i),
+            description:
+              "Testposition " + String(i + 1).padStart(2, "0") + " – " + "Innenanstrich ".repeat(9),
+          }));
+          q.logo = document.createElement("canvas").toDataURL();
+          localStorage.setItem(key, JSON.stringify(data));
+        });
+        await p.reload();
+        await p.getByRole("checkbox").last().check();
+        assert.equal(await p.locator(".print-only tbody tr").count(), 40);
+        assert((await p.locator(".print-only").textContent()).includes("17.120,00"));
+        if (!touch) await p.pdf({ path: "/tmp/angebotpilot-long.pdf", preferCSSPageSize: true });
+      }
       assert.deepEqual(errors, []);
-      console.log(width, "OK", pdf.length);
+      console.log(width, "OK", pdf?.length ?? "WebKit");
       await p.close();
     }
   } finally {

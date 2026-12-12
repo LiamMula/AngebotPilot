@@ -15,7 +15,12 @@ const result = await build({
   publicDir: false,
   envPrefix: hosted ? "VITE_" : [],
   define: { "process.env.NODE_ENV": JSON.stringify("production") },
-  resolve: { alias: { "@": root + "src" } },
+  resolve: {
+    alias: {
+      "@": root + "src",
+      ...(hosted ? {} : { "./Account": root + "scripts/LocalAccount.tsx" }),
+    },
+  },
   plugins: [react(), tailwind()],
   build: {
     write: false,
