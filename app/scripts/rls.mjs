@@ -9,7 +9,7 @@ try {
  create function auth.uid() returns uuid language sql stable as $$
  select current_setting('request.jwt.claim.sub', true)::uuid $$;
  grant usage on schema auth to authenticated;`);
-  for (const file of ["001_schema.sql", "rls-test.sql"]) {
+  for (const file of ["001_schema.sql", "002_quota.sql", "rls-test.sql"]) {
     await db.exec(await readFile(new URL("../../saas/" + file, import.meta.url), "utf8"));
     console.log(file, "OK");
   }

@@ -22,6 +22,9 @@ begin
   raise exception 'foreign write';
  exception when insufficient_privilege then null;end;
  perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+ for i in 1..100 loop perform public.ap_reserve(a); end loop;
+ begin perform public.ap_reserve(a); raise exception 'limit bypass';
+ exception when raise_exception then if sqlerrm<>'limit' then raise;end if;end;
  if public.ap_save(a,'project','p',1,doc)<>2 then raise exception 'editor';end if;
  begin
   perform public.ap_save(a,'settings','default',1,'{}');
@@ -32,6 +35,8 @@ begin
   raise exception 'stale revision accepted';
  exception when raise_exception then if sqlerrm<>'revision_conflict' then raise;end if;end;
  perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
+ begin perform public.ap_reserve(b); raise exception 'foreign allowance';
+ exception when insufficient_privilege then null;end;
  if (select count(*) from public.ap_items)<>1 then raise exception 'reader';end if;
  begin
   insert into public.ap_records(company_id,kind,local_id,data) values(a,'customer','x','{}');

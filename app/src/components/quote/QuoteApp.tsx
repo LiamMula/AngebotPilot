@@ -8,7 +8,7 @@ import {
   AlertTriangle, Camera, Check, ChevronLeft, ChevronRight, FileText, Info, Lightbulb, Loader2, Mic, MicOff,
   Plus, Printer, Sparkles, Trash2, Wand2, X,
 } from "lucide-react";
-import type { AiQuoteResult } from "@/lib/quote-ai.server";
+import {propose} from "@/lib/proposals";
 import { Archive, Measurements, Entry, PriceBook, PickService, Clarify } from "./Workshop";
 import { newLine, measure, inputNumber, type Profile } from "@/lib/workshop";
 import {
@@ -75,7 +75,7 @@ function getSpeechCtor(): (new () => SR) | null {
 const BOOK_KEY = "angebotpilot-werkstatt-v2";
 const initialProfile = ():Profile => ({company:emptyDraft().company,logo:"",rate:"",services:[]});
 import {Account,type Space} from "./Account";
-type Options={structure?:(text:string)=>Promise<AiQuoteResult>}
+type Options={structure?:(text:string,tenant:string,token:string)=>Promise<string[]|null>}
 export function QuoteApp(props:Options={}) {
  return <Account storageKey={BOOK_KEY}>{(space,panel,session)=><Editor key={space?.company??"local"} {...props} space={space} panel={panel} token={session?.access_token??""}/>}</Account>
 }
@@ -296,18 +296,20 @@ function Editor({structure,space,panel,token}:Options & {space:Space|null,panel:
   const totals = useMemo(() => computeTotals(draft.items, draft.vatRate), [draft.items, draft.vatRate]);
   const issues = useMemo(() => draftIssues(draft), [draft]);
 
+  const [preview,setPreview]=useState<ReturnType<typeof propose>|null>(null)
+  useEffect(()=>setPreview(null),[draft,profile])
+  const online=!!(structure&&token&&space)
   async function runAI(){
-    if(!structure || !await confirmAction('Fiktiven Beschreibungstext zur Verarbeitung an den KI-Dienst senden? Keine personenbezogenen Angaben eingeben.'))return;
-    const token=revision.current;
-    setBusy(true);
+    const version=revision.current
+    if(online&&!await confirmAction("Nur fiktiven Leistungstext ohne Kontaktdaten ans KI-Gateway senden? Verbraucht eine Anfrage."))return
+    if(version!==revision.current)return
+    setBusy(true);setPreview(null);setAiError(null)
     try{
-      const res=await structure(draft.jobText);
-      if(token!==revision.current)return;
-      if(!res.ok){setAiError(res.reason);return;}
-      const candidates=res.data.items.map(it=>({...newLine(),description:it.description,unit:it.unit||'',quantity:it.quantity===null?'':String(it.quantity).replace('.',','),evidence:it.evidence,priceKey:it.priceListKey||'',origin:'ai' as const}));
-      appendCandidates(candidates,res.data.openQuestions,'ai',res.data.suggestions);
-      setAiError(null);
-    }catch{if(token===revision.current)setAiError("Der KI-Dienst ist momentan nicht erreichbar.");}finally{setBusy(false);}
+      const keys=online?await structure!(draft.jobText,space!.company,token):undefined
+      if(keys===null)throw Error()
+      if(version===revision.current)setPreview(propose(draft.jobText,profile,keys))
+    }catch{if(version===revision.current)setAiError("Auftrag, Zugang und Kontingent prüfen. Maximal 30 Abschnitte.")}
+    finally{setBusy(false)}
   }
   function appendCandidates(items:LineItem[],questions:string[],origin:'demo'|'ai',suggestions:{description:string;reason:string}[]=[]){
     const fresh=items.filter((it,i)=>!draft.items.some(x=>x.evidence===it.evidence&&x.priceKey===it.priceKey) && !items.slice(0,i).some(x=>x.evidence===it.evidence&&x.priceKey===it.priceKey));
@@ -492,12 +494,18 @@ function Editor({structure,space,panel,token}:Options & {space:Space|null,panel:
 
               <section className="space-y-3 rounded-xl border border-border bg-card p-4">
                 <h2 className="text-lg font-semibold">Positionen erzeugen</h2>
-                <p className="text-sm text-muted-foreground">{structure?"KI optional: Nur der freigegebene Beschreibungstext wird übermittelt. Preise bleiben offen.":"Lokale Textprüfung ohne KI. Mengen und Preise bleiben offen, wenn Angaben fehlen."}</p>
-                {structure && <button onClick={runAI} disabled={draft.jobText.trim().length < 10 || draft.jobText.length>6000 || busy} className={`${btnAccent} w-full`}>
-                  {busy ? <><Loader2 className="size-5 animate-spin" /> KI strukturiert …</> : <><Sparkles className="size-5" /> Mit KI strukturieren</>}
-                </button>}
+                <p className="text-sm text-muted-foreground">Leistungen durch Semikolon trennen, etwa „40 m² Wände streichen; Türen lackieren“. Preise nur bei eindeutiger Übereinstimmung mit der Preisliste.</p>
+                <button onClick={runAI} disabled={draft.jobText.trim().length<10||draft.jobText.length>6000||busy} className={btnAccent+" w-full"}>
+                  {busy?"Prüfung läuft …":online?"KI-Vorschau anfordern":"Vorschau simulieren · ohne KI"}
+                </button>
+                {preview&&<section aria-live="polite" className="space-y-3 break-words">
+                  <h3>{preview.origin==="ai"?"KI-Vorschlag":"Lokale Simulation"}</h3>
+                  {preview.items.map(it=><p key={it.id}>„{it.evidence}“ → {it.description} · {it.quantity||"offen"} {it.unit} · {it.unitPrice?it.unitPrice+" €/Einheit":"Preis offen"}</p>)}
+                  {preview.questions.map((q,i)=><p key={i}>{q}</p>)}
+                  <button className={btnOutline} onClick={()=>appendCandidates(preview.items,[...new Set([...draft.openQuestions,...preview.questions])],preview.origin)}>Geprüfte Vorschläge und Fragen übernehmen</button>
+                </section>}
                 {draft.jobText.trim().length < 10 && <p className="text-sm text-muted-foreground">Bitte zuerst mindestens 10 Zeichen Beschreibung eingeben.</p>}
-                {structure && draft.jobText.length>6000 && <p>Für die KI-Verarbeitung bitte auf 6.000 Zeichen kürzen.</p>}
+                {draft.jobText.length>6000 && <p>Für die KI-Verarbeitung bitte auf 6.000 Zeichen kürzen.</p>}
                 {aiError && (
                   <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm">
                     <p className="font-semibold text-destructive">KI nicht verfügbar: {aiError}</p>
