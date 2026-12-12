@@ -7,3 +7,6 @@ Registrierung, Anmeldung, Recovery, Sitzungswechsel, einmalige Kopie und revisio
 
 ## V5.3 – Pilot mit Freigabe, Gateway und monatlichem Betriebslimit
 23 Vitest-Tests, Pilot und Adapter, lokales PostgreSQL mit 100 Reservierungen und gesperrtem Folgeaufruf bestanden. Gateway und Sitzungen simuliert. Vier Leistungsschlüssel, exakte Belege, keine Modellpreise. Kein echter API-Aufruf. Nächster Schritt Browser-, Druck- und Sicherheitstests.
+
+## V5.4 – Verschlüsselte Sicherungen, Druck und mobile Bedienung
+24 Vitest-Tests einschließlich AES-GCM, Betriebsbindung, Manipulation und falscher Passphrase bestanden. Chromium bei 320, 390, 820 und 1280 px mit Rücknavigation, Wiederöffnen, Simulation und A4-PDF geprüft. Drei Browserkontexte mit simulierten Auth- und REST-Antworten, konkurrierende Fassung gesperrt. Kein Safari-Gerätetest. Weiter mit Härtung und Übergabe.

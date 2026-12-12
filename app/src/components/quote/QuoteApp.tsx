@@ -77,7 +77,7 @@ const initialProfile = ():Profile => ({company:emptyDraft().company,logo:"",rate
 import {Account,type Space} from "./Account";
 type Options={structure?:(text:string,tenant:string,token:string)=>Promise<string[]|null>}
 export function QuoteApp(props:Options={}) {
- return <Account storageKey={BOOK_KEY}>{(space,panel,session)=><Editor key={space?.company??"local"} {...props} space={space} panel={panel} token={session?.access_token??""}/>}</Account>
+ return <Account storageKey={BOOK_KEY}>{(space,panel,session)=><Editor key={space?space.company+"-"+(space.instance??0):"local"} {...props} space={space} panel={panel} token={session?.access_token??""}/>}</Account>
 }
 function Editor({structure,space,panel,token}:Options & {space:Space|null,panel:React.ReactNode,token:string}) {
   const [page,setPage]=useState<Page>('Übersicht');
@@ -99,6 +99,12 @@ function Editor({structure,space,panel,token}:Options & {space:Space|null,panel:
   const [listening, setListening] = useState(false);
   const [speechError, setSpeechError] = useState<string | null>(null);
   const recRef = useRef<SR | null>(null);
+  const photoRef=useRef(photos)
+  useEffect(()=>{photoRef.current=photos},[photos])
+  useEffect(()=>()=>{
+    photoRef.current.forEach(p=>URL.revokeObjectURL(p.url))
+    if(recRef.current){recRef.current.onresult=null;recRef.current.stop()}
+  },[])
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -373,7 +379,9 @@ function Editor({structure,space,panel,token}:Options & {space:Space|null,panel:
 
   function addPhotos(files: FileList | null) {
     if (!files) return;
-    const next = Array.from(files).filter((f) => f.type.startsWith("image/")).map((f) => ({ id: uid(), url: URL.createObjectURL(f), name: f.name }));
+    const valid=Array.from(files).filter(f=>f.type.startsWith("image/")&&f.type!=="image/svg+xml"&&f.size<=12_000_000).slice(0,Math.max(0,12-photos.length))
+    if(valid.length!==files.length)alert("Maximal 12 Fotos bis je 12 MB. SVG wird nicht unterstützt.")
+    const next = valid.map((f) => ({ id: uid(), url: URL.createObjectURL(f), name: f.name }));
     setPhotos((p) => [...p, ...next]);
   }
   function removePhoto(id: string) {
@@ -409,7 +417,7 @@ function Editor({structure,space,panel,token}:Options & {space:Space|null,panel:
         <header className="v-editor-head"><div className="v-editor-title"><button onClick={goBack}>‹ {backLabel}</button><span> / </span>{draft.name||draft.jobTitle||"Neues Projekt"}</div>
           <nav className="mx-auto grid max-w-3xl grid-cols-4 gap-1 px-2 pb-2" aria-label="Schritte">
             {STEPS.map((s, i) => (
-              <button key={s} onClick={() => withMotion(() => setStep(i))} aria-current={step === i ? "step" : undefined}
+              <button key={s} aria-label={s} onClick={() => withMotion(() => setStep(i))} aria-current={step === i ? "step" : undefined}
                 className={`min-h-11 rounded-md px-1 text-xs font-semibold sm:text-sm ${step === i ? "bg-accent text-accent-foreground" : "bg-primary-foreground/10 hover:bg-primary-foreground/20"}`}>
                 <span className="block">{i + 1}</span><span className="block ap-step-label">{s}</span>
               </button>
@@ -420,7 +428,7 @@ function Editor({structure,space,panel,token}:Options & {space:Space|null,panel:
         <main key={step} className="v-enter mx-auto max-w-3xl space-y-4 px-4 py-4">
           <div className="flex gap-2 rounded-lg border border-warning-foreground/30 bg-warning p-3 text-sm text-warning-foreground">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-            <p>Für den Praxistest nur fiktive Daten verwenden. Angebote bleiben in diesem Browser, Fotos nur in der Sitzung.</p>
+            <p>Für den Praxistest nur fiktive Daten verwenden. {space?"Cloud-Bestand manuell speichern.":"Angebote bleiben in diesem Browser."} Fotos nur in der Sitzung.</p>
           </div>
 
 
@@ -642,7 +650,14 @@ function Editor({structure,space,panel,token}:Options & {space:Space|null,panel:
                   <input type="checkbox" className="size-6 accent-primary" checked={reviewed} disabled={issues.length > 0} onChange={(e) => setReviewed(e.target.checked)} />
                   <span className="text-sm">Ich habe alle Positionen, Mengen, Preise und Summen geprüft und bin für den Inhalt verantwortlich.</span>
                 </label>
-                <button onClick={() => window.print()} disabled={!canPrint} className={`${btnPrimary} mt-3 w-full`}>
+                <button onClick={async () => {
+                  const version=revision.current
+                  try{
+                    await Promise.all(Array.from(document.querySelectorAll<HTMLImageElement>(".print-only img"),img=>img.decode()))
+                    await document.fonts.ready
+                    if(version===revision.current&&document.querySelector(".print-only"))window.print()
+                  }catch{alert("Bild nicht druckbar. Bitte Foto oder Logo überprüfen.")}
+                }} disabled={!canPrint} className={`${btnPrimary} mt-3 w-full`}>
                   <Printer className="size-5" /> PDF erstellen / drucken
                 </button>
                 <p className="mt-2 text-xs text-muted-foreground">Im Druckdialog „Als PDF speichern" wählen.</p>

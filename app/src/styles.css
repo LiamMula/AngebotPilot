@@ -188,3 +188,15 @@
 .ap-step-label{white-space:normal;line-height:1.15}
 @media(max-width:420px){nav[aria-label="Schritte"] button{font-size:11px}}
 .ap-panel summary::marker,.ap-box summary::marker,.ap-clarify summary::marker{font-size:.85em;color:var(--primary)}
+
+.ap-account, .ap-cloud { overflow-wrap:anywhere; min-width:0; max-width:100% }
+.ap-account :is(input,label,fieldset,div) { min-width:0; max-width:100% }
+.ap-account input { display:block; font-size:1rem; padding:.5rem; border:1px solid var(--border); border-radius:.5rem }
+.ap-account :is(button,input,summary), .ap-cloud button { min-height:44px }
+.ap-cloud { padding-top:max(12px,env(safe-area-inset-top)); }
+:where(.v-app,.ap-cloud) :is(button,summary,input,textarea,select):focus-visible { outline:3px solid currentColor; outline-offset:3px }
+@media print {
+ .print-only { color:#111; background:white; hyphens:auto }
+ .print-only p { orphans:3; widows:3 }
+ .print-only img { break-inside:avoid; max-width:100% }
+}
