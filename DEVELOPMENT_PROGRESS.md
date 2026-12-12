@@ -19,3 +19,6 @@ Offline-Datei ca. 476 KiB ohne Supabase-SDK. WebKit mit Touch-Emulation bei 1280
 
 ## V5.4 – Rechteentzug und belegte Sprachvarianten
 25 Vitest-Tests, SQL, Pilot, TypeScript und Builds bestanden. Die simulierte Aufhebung der Mitgliedschaft schließt den Cloud-Editor online beim nächsten Abruf. Änderungen aus zwei Browsern erzeugen einen sichtbaren Konflikt. Geläufige Varianten von Flächeneinheiten und Leistungsnamen werden bei passenden Belegen erkannt. Weiter mit Serverprüfung und Dokumentation.
+
+## V5.4 – Worker-Abnahme und Betriebsanleitung
+Serverstart, Hydration und Navigation im lokalen Chromium über echten Loopback-HTTP geprüft. Ende der lokalen Beta-Abnahme mit 25 Vitest- und 38 Node-Tests. WebKit auch mit finalem Export bei vier Größen bestanden. Anleitung und Grenzen in BETA_V5.4.md. Nächste externe Schritte sind Supabase-Testprojekt, E-Mail, physisches iPad und erst nach Kostenfreigabe ein Gateway-Test. Keine Veröffentlichung und keine fehlgeschlagenen Pushes.
