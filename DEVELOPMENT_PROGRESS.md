@@ -31,3 +31,6 @@ Chromium und WebKit bei 390, 820 und 1280 px bestanden. Firma, Kunde, Vorlage, R
 
 ## V5.4 – Lokale Bestände vor dem Öffnen prüfen
 Reproduziert in Chromium und WebKit, fehlende Profilleistungen führten zum Absturz. Der Editor blockiert jetzt ungültige Daten vor dem Speichern. Tabkonflikt, fehlerhaftes Profil, alter Einzelentwurf und simulierter Speicherplatzfehler in beiden Browsern bestanden. Ansichten in Hoch- und Querformat kontrolliert. 28 Vitest-Tests, TypeScript und beide Builds erfolgreich. Nächster Schritt Zugangstest und Übergabe.
+
+## V5.4 – iPad-Testanleitung und geschützter Browserabruf
+Geschützter Abruf und Wiederöffnen in Chromium und WebKit über Loopback bestanden. WebKit mit emulierten Touch-Aktionen im Praxisablauf erneut bei 390, 820 und 1280 px bestanden. TESTANLEITUNG.md enthält Eingaben, Sollwerte und Freigabeschritte. Reales iPad, Safari-Randgeste, Systemtastatur, Druckdialog und separat freigegebene HTTPS-Adresse bleiben offen. Keine Veröffentlichung.

@@ -26,7 +26,8 @@ const assert = require("node:assert/strict");
           return route.fulfill({ path: "beta" + url.pathname });
         return route.abort();
       });
-      const click = (t) => p.getByText(t, { exact: true }).first().click();
+      const activate = (button) => (touch ? button.tap() : button.click());
+      const click = (t) => activate(p.getByText(t, { exact: true }).first());
       const fill = (t, v) => p.getByLabel(t).first().fill(v);
       const check = async (label) => {
         const diff = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -102,7 +103,7 @@ const assert = require("node:assert/strict");
       assert(!(await p.locator(".print-only").textContent()).includes("Wände · Wände"));
       if (!touch) await p.pdf({ path: "/tmp/praxis-" + width + ".pdf", preferCSSPageSize: true });
       await p.evaluate(() => (window.print = () => (window.printed = true)));
-      await print.click();
+      await activate(print);
       await p.waitForFunction(() => window.printed);
       assert.equal(await p.evaluate(() => window.opens), 1);
       await p.goBack();
@@ -119,7 +120,7 @@ const assert = require("node:assert/strict");
         "Testzimmer",
       );
       const nav = async (name) =>
-        p.locator(".ap-destinations").getByText(name, { exact: true }).click();
+        activate(p.locator(".ap-destinations").getByText(name, { exact: true }));
       await nav("Projekte");
       await p.locator(".v-project").first().waitFor();
       await check("projects");
