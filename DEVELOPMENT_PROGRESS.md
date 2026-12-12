@@ -28,3 +28,6 @@ Kein HTTP-Portal konfiguriert. Lokaler Server auf Loopback mit zufälligem Passw
 
 ## V5.4 – Praxistest vom leeren Projekt zum PDF
 Chromium und WebKit bei 390, 820 und 1280 px bestanden. Firma, Kunde, Vorlage, Raum, Fensterabzug, Simulation, Preiskorrektur, Pflichtprüfung, Verlauf, Projektanimation mit und ohne reduzierte Bewegung, gespeicherter Projektname und ungültiges JSON geprüft. Doppelte Flächenbezeichnung im Druck korrigiert. 43 × 10 und 20 × 12 ergeben 797,30 Euro brutto. PDF in Chromium, WebKit mit abgefangenem Druckaufruf. Nächster Schritt Speicherkonflikte und Ansichten.
+
+## V5.4 – Lokale Bestände vor dem Öffnen prüfen
+Reproduziert in Chromium und WebKit, fehlende Profilleistungen führten zum Absturz. Der Editor blockiert jetzt ungültige Daten vor dem Speichern. Tabkonflikt, fehlerhaftes Profil, alter Einzelentwurf und simulierter Speicherplatzfehler in beiden Browsern bestanden. Ansichten in Hoch- und Querformat kontrolliert. 28 Vitest-Tests, TypeScript und beide Builds erfolgreich. Nächster Schritt Zugangstest und Übergabe.

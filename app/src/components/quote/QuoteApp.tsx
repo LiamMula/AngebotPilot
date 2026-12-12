@@ -1,3 +1,4 @@
+import {localDraft,readLocalBook} from "@/lib/local-book";
 import {confirmAction} from "./confirmAction";
 import {Topbar,Dashboard, type Page} from "./Dashboard";
 import {statuses,servicePrice} from "@/lib/workshop";
@@ -111,15 +112,14 @@ function Editor({structure,space,panel,token}:Options & {space:Space|null,panel:
     try {
       const raw=space?.raw??localStorage.getItem(BOOK_KEY);
       disk.current=raw;
-      if(raw){
-        const data=JSON.parse(raw);
-        if(!Array.isArray(data.quotes)||!data.quotes.length || !data.profile)throw Error();
-        const quotes:QuoteDraft[]=data.quotes.map((q:QuoteDraft)=>({...emptyDraft(),...q}));
+      if(raw!==null){
+        const data=readLocalBook(raw);
+        const quotes=data.quotes;
         const current=quotes.find(q=>q.id===data.active)||quotes[0]!;
         setDraft(current);setOthers(quotes.filter(q=>q.id!==current.id));setProfile(data.profile);setPalette(['A','B','C'].includes(data.palette)?data.palette:'A');
       }else{
         const old=localStorage.getItem(STORAGE_KEY);
-        if(old){const q={...emptyDraft(),...JSON.parse(old)};setDraft(q);setProfile({...initialProfile(),company:q.company});}
+        if(old!==null){const q=localDraft(JSON.parse(old));setDraft(q);setProfile({...initialProfile(),company:q.company});}
       }
     } catch {setStorageError("Gespeicherte Daten konnten nicht geladen werden. Der Speicher bleibt geschützt.");return;}
     setSpeechSupported(getSpeechCtor() !== null);
