@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || "/usr/bin/chromium" });
   try {
     let row;
+    let revoked = false;
     const id = "10000000-0000-4000-8000-000000000001";
     async function open(first) {
       const p = await b.newPage();
@@ -38,7 +39,9 @@ const assert = require("node:assert/strict");
             user: { id, email: "a@example.invalid" },
           });
         if (path.endsWith("/ap_members"))
-          return send([{ company_id: id, role: "owner", ap_companies: { name: "Test A" } }]);
+          return send(
+            revoked ? [] : [{ company_id: id, role: "owner", ap_companies: { name: "Test A" } }],
+          );
         if (path.endsWith("/ap_records")) {
           if (req.method() === "POST") {
             row = req.postDataJSON()[0];
@@ -110,7 +113,11 @@ const assert = require("node:assert/strict");
     await c.click("Passwort ändern");
     await c.click("Abmelden");
     await c.p.getByText("Anmelden", { exact: true }).waitFor();
-    console.log("Transfer und Wiederherstellung OK");
+    revoked = true;
+    await a.p.evaluate(() => window.dispatchEvent(new Event("online")));
+    await a.p.getByRole("alert").filter({ hasText: "Zugriff entzogen" }).waitFor();
+    assert.equal(await a.p.getByText("Cloud speichern").count(), 0);
+    console.log("Transfer, Wiederherstellung und Entzug OK");
   } finally {
     await b.close();
   }

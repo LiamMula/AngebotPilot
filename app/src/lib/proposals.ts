@@ -1,12 +1,13 @@
-import { catalog, clauses, verifyParts } from "./pilot";
+import { catalog, clauses, normalizeClause, verifyParts } from "./pilot";
 import { type Profile, newLine, servicePrice } from "./workshop";
 import { parseDecimal, type LineItem } from "./quote";
 export function propose(text: string, profile: Profile, choices?: string[]) {
   const parts = clauses(text);
   const local = parts.map(
     (part) =>
-      Object.keys(catalog).find((k) => part.toLowerCase().includes(catalog[k]![0].toLowerCase())) ??
-      "unknown",
+      Object.keys(catalog).find((k) =>
+        normalizeClause(part).toLowerCase().includes(catalog[k]![0].toLowerCase()),
+      ) ?? "unknown",
   );
   const rows = verifyParts(parts, choices ?? local);
   const items: LineItem[] = [],

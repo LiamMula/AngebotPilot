@@ -58,28 +58,54 @@ export function Account({
     return () => data.subscription.unsubscribe();
   }, []);
   const user = session?.user.id;
+  const company = space?.company;
   useEffect(() => {
     if (!client || !user) return;
+    const db = client;
     let valid = true;
-    void client
-      .from("ap_members")
-      .select("company_id,role,ap_companies(name)")
-      .eq("user_id", user)
-      .then(({ data, error }) => {
+    let running = false;
+    async function refresh() {
+      if (running || !valid) return;
+      running = true;
+      try {
+        const { data, error } = await db
+          .from("ap_members")
+          .select("company_id,role,ap_companies(name)")
+          .eq("user_id", user!);
         if (!valid) return;
-        setMembers((data ?? []) as unknown as Member[]);
-        message(
-          error
-            ? "Abruf fehlgeschlagen"
-            : data?.length
-              ? "Betrieb auswählen"
-              : "Noch keinem Betrieb zugeordnet.",
-        );
-      });
+        if (error) {
+          message("Berechtigungen derzeit nicht abrufbar. Verbindung prüfen.");
+          return;
+        }
+        const rows = (data ?? []) as unknown as Member[];
+        setMembers(rows);
+        if (company && !rows.some((m) => m.company_id === company)) {
+          epoch.current++;
+          setSpace(null);
+          message("Zugriff entzogen. Cloud-Arbeitsbereich geschlossen.");
+        } else if (!company)
+          message((previous) =>
+            previous.startsWith("Zugriff entzogen")
+              ? previous
+              : rows.length
+                ? "Betrieb auswählen"
+                : "Noch keinem Betrieb zugeordnet.",
+          );
+      } finally {
+        running = false;
+      }
+    }
+    void refresh();
+    const timer = window.setInterval(refresh, 60000);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("online", refresh);
     return () => {
       valid = false;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("online", refresh);
     };
-  }, [user, session]);
+  }, [user, session, company]);
   useEffect(() => {
     if (!space) return;
     function warn(e: BeforeUnloadEvent) {
@@ -100,10 +126,16 @@ export function Account({
     try {
       const result = await task(current);
       if (current()) message(result);
-    } catch {
+    } catch (error) {
+      if (current() && error instanceof Error && /konflikt/i.test(error.message)) {
+        message(
+          "Versionskonflikt. Kopie sichern, Cloud schließen und aktuellen Stand abrufen. Änderungen manuell abgleichen.",
+        );
+        return;
+      }
       if (current())
         message(
-          "Vorgang fehlgeschlagen. Zugang, Datenformat und Verbindung prüfen. Bei Versionskonflikt zuerst Kopie sichern.",
+          "Vorgang fehlgeschlagen. Zugang, Datenformat und Verbindung prüfen. Änderungen bleiben im Tab.",
         );
     } finally {
       lock(false);
@@ -142,6 +174,7 @@ export function Account({
           )
         )
           return "Abgebrochen";
+        if (localStorage.getItem(storageKey) !== raw || !current()) throw Error();
         imported = data;
         await store.insert([{ ...row, revision: 1, data }]);
       }
@@ -273,6 +306,11 @@ export function Account({
   );
   return (
     <>
+      {!space && status.startsWith("Zugriff entzogen") && (
+        <p className="ap-error no-print" role="alert">
+          {status}
+        </p>
+      )}
       {recovering && (
         <p role="status" className="ap-panel no-print">
           Passwort zurücksetzen – bitte unter Einstellungen ein neues Passwort eingeben und

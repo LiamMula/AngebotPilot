@@ -16,3 +16,6 @@ Offline-Export schließt Vite-Konfiguration aus und nutzt einen Skript-Hash. Ser
 
 ## V5.4 – Schlanker Offline-Export und WebKit-Prüfung
 Offline-Datei ca. 476 KiB ohne Supabase-SDK. WebKit mit Touch-Emulation bei 1280, 820, 390 und 320 px erfolgreich. Chromium-PDF mit 40 Positionen und 7 Prozent Steuer auf fünf Seiten enthält alle 40 Positionen und 17.120,00 Euro brutto. Kein physisches iPad getestet. Nächster Schritt Nachprüfung von Rechteentzug und Texteingaben.
+
+## V5.4 – Rechteentzug und belegte Sprachvarianten
+25 Vitest-Tests, SQL, Pilot, TypeScript und Builds bestanden. Die simulierte Aufhebung der Mitgliedschaft schließt den Cloud-Editor online beim nächsten Abruf. Änderungen aus zwei Browsern erzeugen einen sichtbaren Konflikt. Geläufige Varianten von Flächeneinheiten und Leistungsnamen werden bei passenden Belegen erkannt. Weiter mit Serverprüfung und Dokumentation.

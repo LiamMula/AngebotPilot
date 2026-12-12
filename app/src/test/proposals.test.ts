@@ -58,3 +58,19 @@ test("Simuliertes Gateway akzeptiert nur Leistungsschlüssel", async () => {
   }
   expect(JSON.stringify(vi.mocked(streamResponse).mock.calls)).not.toContain(auth);
 });
+test("Umgangssprache erhält Belege und weist Varianten doppelter Positionen zurück", () => {
+  const result = propose(
+    "Bitte 18qm Wandflächen anstreichen.; 18 m² Wände streichen; 1 Tür lackieren; 4 m2 Tapeten entfernen",
+    profile,
+  );
+  expect(result.items.map((x) => x.quantity)).toEqual(["18", "1", "4"]);
+  expect(result.items[0]?.evidence).toBe("Bitte 18qm Wandflächen anstreichen.");
+  expect(result.questions.join(" ")).toContain("Doppelte Position");
+  for (const text of [
+    "ohne 18qm Wand anstreichen",
+    "18–20qm Wand streichen",
+    "bis zu 3 Türen lackieren",
+    "18qm Wand anstreichen?",
+  ])
+    expect(propose(text, profile).items).toHaveLength(0);
+});
