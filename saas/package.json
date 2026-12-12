@@ -1,0 +1,1 @@
+{"private":true,"scripts":{"test":"node --test tests.mjs ../app/pilot/engine.test.mjs","build":"node build.mjs"}}

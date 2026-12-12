@@ -1,0 +1,81 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AngebotPilot V5.1 · Testbereich</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8f8f4;color:#172e43;font:16px/1.5 system-ui}main{max-width:640px;margin:auto;padding:28px 18px}strong{font-size:23px;letter-spacing:-1px}strong span{font-weight:400}section{background:white;border:1px solid #d9dedb;padding:20px;margin-top:18px;border-radius:10px}h1{line-height:1.12;letter-spacing:-1.3px}h2{font-size:19px;margin:0 0 12px}button,input,select{font:inherit;border:1px solid #cad1d4;border-radius:8px;min-height:46px;padding:10px;margin:5px 0}button{background:#172e43;color:white;cursor:pointer;padding-inline:16px}button:disabled{opacity:.5}button:hover{border-color:#e69657}input,select{width:100%;background:white;color:inherit}output{display:block;color:#92461d;font-weight:600;margin-top:10px}iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:white}small{display:block}
+</style>
+<main><strong>Angebot<span>Pilot</span></strong> · V5.1
+<h1>Testbereich</h1><p>Nur fiktive Daten verwenden. Der lokale Test hat einen eigenen Speicherbereich.</p>
+<button id="start">Angebotseditor lokal öffnen</button><small>Zum Testbereich zurück über „Neu laden“.</small>
+<section><h2>Import und Versionskonflikt testen</h2>Lokale Simulation mit zwei fiktiven Bearbeitern. Die Beispieldaten liegen nur für diesen Test im Arbeitsspeicher.<br><button id="run">Test durchführen</button><output id="result"></output></section>
+<section><h2>Betriebskonto</h2><p id="state">Supabase ist noch nicht verbunden. Die Kontoformulare dienen zur Ansicht.</p>
+<form id="form"><select id="mode" aria-label="Vorgang"><option value="login">Anmelden</option><option value="register">Registrieren</option><option value="recover">Passwort zurücksetzen</option></select>
+<label id="mailLabel">E-Mail<input id="mail" type="email" autocomplete="email" required disabled></label>
+<label id="passLabel">Passwort<input id="pass" type="password" minlength="12" required disabled></label>
+<button id="submitButton" disabled>Weiter</button></form><button id="logout" hidden>Abmelden</button><output id="notice"></output></section></main>
+<script>
+/* CORE */
+const byId=id=>document.getElementById(id);
+byId('start').onclick=()=>{
+ const frame=document.createElement('iframe');
+ frame.title='AngebotPilot · lokaler Test';
+ frame.srcdoc=new TextDecoder().decode(Uint8Array.from(atob('APP64'),c=>c.charCodeAt(0)));
+ document.body.append(frame);
+};
+byId('run').onclick=async()=>{
+ const raw=JSON.stringify({quotes:[{id:'p1',name:'Musterzimmer',rooms:[],items:[],customer:{}}],profile:{services:[]}});
+ let data=[];
+ const store={
+  read:async row=>structuredClone(data.find(r=>r.kind===row.kind)),
+  insert:async rows=>{data=structuredClone(rows)},
+  update:async(row,payload)=>{
+    const current=data.find(r=>r.kind===row.kind);
+    if(current.revision!==row.revision)throw Error('Konflikt');
+    current.data=payload;
+    return ++current.revision;
+  }
+ };
+ try{
+  await importBook(store,'Testbetrieb',raw,true);
+  const a=await store.read({kind:'project'});
+  await save(store,a,{...a.data,name:'Musterzimmer West'});
+  await save(store,a,{...a.data,name:'Musterzimmer Ost'});
+  byId('result').textContent='Fehler – Konflikt übersehen.';
+ }catch(e){byId('result').textContent=e.message.startsWith('Konflikt')?'Import geprüft. Version 2 „Musterzimmer West“ gespeichert. Die konkurrierende Änderung „Musterzimmer Ost“ wurde abgewiesen.':e.message}
+};
+function connect(client){
+ const mode=byId('mode'),mail=byId('mail'),pass=byId('pass'),notice=byId('notice');
+ const redirect=location.origin+location.pathname;
+ function render(action){
+   const signed=action==='logout';
+   byId('form').hidden=signed;
+   byId('logout').hidden=!signed;
+   mode.hidden=action==='update';
+   byId('mailLabel').hidden=mail.disabled=action==='update';
+   byId('passLabel').hidden=pass.disabled=action==='recover';
+   pass.autocomplete=action==='login'?'current-password':'new-password';
+   pass.minLength=action==='login'?1:12;
+   byId('submitButton').disabled=false;
+   byId('submitButton').textContent=action==='update'?'Neues Passwort speichern':'Weiter';
+   byId('state').textContent=signed?'Angemeldet · getrennt vom lokalen Editor':'Supabase-Testkonto';
+ }
+ mode.onchange=()=>render(mode.value);
+ client.auth.onAuthStateChange((event,session)=>{
+   if(event==='PASSWORD_RECOVERY'){render('update');return}
+   if(mode.hidden&&session)return;
+   else if(event==='SIGNED_OUT'||event==='INITIAL_SESSION'||event==='SIGNED_IN')render(session?'logout':mode.value);
+ });
+ async function execute(action){
+  try{
+   await account(client,action,mail.value.trim(),pass.value,redirect);
+   notice.textContent=['recover','register'].includes(action)?'Bitte prüfe dein E-Mail-Postfach.':'Vorgang abgeschlossen.';
+   if(action==='update')render('logout');
+  }catch{notice.textContent='Vorgang fehlgeschlagen. Angaben und Verbindung prüfen.'}
+  finally{pass.value=''}
+ }
+ byId('form').onsubmit=e=>{e.preventDefault();execute(mode.hidden?'update':mode.value)};
+ byId('logout').onclick=()=>execute('logout');
+}
+byId('mode').onchange=()=>{byId('passLabel').hidden=byId('mode').value==='recover'};
+</script>
+<!-- SDK -->
+</html>
