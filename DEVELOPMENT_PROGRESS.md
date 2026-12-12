@@ -25,3 +25,6 @@ Serverstart, Hydration und Navigation im lokalen Chromium über echten Loopback-
 
 ## V5.4 – Geschützte lokale Einzeldatei-Vorschau
 Kein HTTP-Portal konfiguriert. Lokaler Server auf Loopback mit zufälligem Passwort pro Start. HTTP-Test mit fehlender, falscher und korrekter Anmeldung sowie gesperrten Nebenpfaden und POST bestanden. Keine Veröffentlichung. Als Nächstes durchgängiger Praxistest und iPad-Anleitung.
+
+## V5.4 – Praxistest vom leeren Projekt zum PDF
+Chromium und WebKit bei 390, 820 und 1280 px bestanden. Firma, Kunde, Vorlage, Raum, Fensterabzug, Simulation, Preiskorrektur, Pflichtprüfung, Verlauf, Projektanimation mit und ohne reduzierte Bewegung, gespeicherter Projektname und ungültiges JSON geprüft. Doppelte Flächenbezeichnung im Druck korrigiert. 43 × 10 und 20 × 12 ergeben 797,30 Euro brutto. PDF in Chromium, WebKit mit abgefangenem Druckaufruf. Nächster Schritt Speicherkonflikte und Ansichten.

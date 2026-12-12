@@ -11,6 +11,11 @@ function addDays(iso: string, days: number): string {
   return d.toLocaleDateString("de-DE");
 }
 
+function surfacePrefix(surface:string|undefined, description:string) {
+  const label=surface==="wall"?"Wände":surface==="ceiling"?"Decke":"";
+  return label && !description.trimStart().toLowerCase().startsWith(label.toLowerCase()) ? label+" · " : "";
+}
+
 export function PrintQuote({ draft, photos }: { draft: QuoteDraft; photos: Photo[] }) {
   const t = computeTotals(draft.items, draft.vatRate);
   const date = draft.quoteDate ? new Date(draft.quoteDate + "T00:00:00").toLocaleDateString("de-DE") : "";
@@ -75,7 +80,7 @@ export function PrintQuote({ draft, photos }: { draft: QuoteDraft; photos: Photo
             return (
               <Fragment key={it.id}>{draft.grouped && draft.items.some(x=>x.roomId) && (localIndex===0||rows[i-1]?.roomId!==it.roomId)&&<tr className="ap-room-heading"><th colSpan={6}>{groupName(it.roomId)}</th></tr>}<tr className="print-avoid-break border-b border-border align-top">
                 <td className="py-1.5 pr-2">{i + 1}</td>
-                <td className="py-1.5 pr-2">{!draft.grouped&&it.roomId?groupName(it.roomId)+" · ":""}{it.surface==="wall"?"Wände · ":it.surface==="ceiling"?"Decke · ":""}{it.description}{it.priceFromSample ? " *" : ""}</td>
+                <td className="py-1.5 pr-2">{!draft.grouped&&it.roomId?groupName(it.roomId)+" · ":""}{surfacePrefix(it.surface,it.description)}{it.description}{it.priceFromSample ? " *" : ""}</td>
                 <td className="py-1.5 pr-2 text-right">{q === null ? "" : formatDecimal(q)}</td>
                 <td className="py-1.5 pr-2">{it.unit}</td>
                 <td className="py-1.5 pr-2 text-right">{it.unitPrice ? formatEuro(priceToCents(it.unitPrice) ?? 0) : ""}</td>
